@@ -1,0 +1,164 @@
+<!-- Navigation Component -->
+<nav class="navbar" id="navbar">
+  <div class="nav-left">
+    <a href="index.html" class="logo">
+      <div class="logo-icon">
+        <svg width="20" height="20" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="navLogoGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" style="stop-color:#00d4aa;stop-opacity:1" />
+              <stop offset="100%" style="stop-color:#00f5ff;stop-opacity:1" />
+            </linearGradient>
+          </defs>
+          <path d="M6 8C6 6.89543 6.89543 6 8 6H10V8H8V24H10V26H8C6.89543 26 6 25.1046 6 24V8Z" fill="url(#navLogoGradient)"/>
+          <path d="M26 8C26 6.89543 25.1046 6 24 6H22V8H24V24H22V26H24C25.1046 26 26 25.1046 26 24V8Z" fill="url(#navLogoGradient)"/>
+          <circle cx="16" cy="10" r="2" fill="url(#navLogoGradient)" opacity="0.9"/>
+          <circle cx="12" cy="16" r="2" fill="url(#navLogoGradient)" opacity="0.9"/>
+          <circle cx="20" cy="16" r="2" fill="url(#navLogoGradient)" opacity="0.9"/>
+          <circle cx="16" cy="22" r="2" fill="url(#navLogoGradient)" opacity="0.9"/>
+          <line x1="16" y1="10" x2="12" y2="16" stroke="url(#navLogoGradient)" stroke-width="1" opacity="0.6"/>
+          <line x1="16" y1="10" x2="20" y2="16" stroke="url(#navLogoGradient)" stroke-width="1" opacity="0.6"/>
+          <line x1="12" y1="16" x2="16" y2="22" stroke="url(#navLogoGradient)" stroke-width="1" opacity="0.6"/>
+          <line x1="20" y1="16" x2="16" y2="22" stroke="url(#navLogoGradient)" stroke-width="1" opacity="0.6"/>
+          <line x1="12" y1="16" x2="20" y2="16" stroke="url(#navLogoGradient)" stroke-width="1" opacity="0.6"/>
+        </svg>
+      </div>
+      <span>CodeSense</span>
+    </a>
+  </div>
+  
+  <div class="nav-right">
+    <ul class="nav-links">
+      <li><a href="index.html" class="nav-link" id="nav-home">Home</a></li>
+      <li><a href="evaluate.html" class="nav-link" id="nav-evaluate">Evaluate</a></li>
+      <li><a href="results.html" class="nav-link" id="nav-results">Results</a></li>
+    </ul>
+    
+    <div class="status-indicator" id="statusIndicator">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Checking...</span>
+    </div>
+  </div>
+</nav>
+
+<script>
+// Navigation functionality
+class NavigationManager {
+  constructor() {
+    this.currentPage = this.getCurrentPage();
+    this.init();
+  }
+  
+  getCurrentPage() {
+    const path = window.location.pathname;
+    const filename = path.split('/').pop();
+    return filename.replace('.html', '') || 'index';
+  }
+  
+  init() {
+    this.setActiveNav();
+    this.setupScrollEffect();
+    this.checkBackendStatus();
+    this.setupPageTransitions();
+  }
+  
+  setActiveNav() {
+    const navLinks = document.querySelectorAll('.nav-link');
+    navLinks.forEach(link => {
+      link.classList.remove('active');
+      const href = link.getAttribute('href');
+      const page = href.replace('.html', '') || 'index';
+      if (page === this.currentPage) {
+        link.classList.add('active');
+      }
+    });
+  }
+  
+  setupScrollEffect() {
+    const navbar = document.getElementById('navbar');
+    window.addEventListener('scroll', () => {
+      if (window.scrollY > 50) {
+        navbar.classList.add('scrolled');
+      } else {
+        navbar.classList.remove('scrolled');
+      }
+    });
+  }
+  
+  async checkBackendStatus() {
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    
+    try {
+      const response = await fetch('http://localhost:8000/health', {
+        method: 'GET',
+        timeout: 3000
+      });
+      
+      if (response.ok) {
+        statusDot.classList.remove('disconnected');
+        statusText.textContent = 'Connected';
+      } else {
+        throw new Error('Backend not responding');
+      }
+    } catch (error) {
+      statusDot.classList.add('disconnected');
+      statusText.textContent = 'Disconnected';
+    }
+    
+    // Check status every 30 seconds
+    setTimeout(() => this.checkBackendStatus(), 30000);
+  }
+  
+  setupPageTransitions() {
+    // Add smooth transitions for internal links
+    document.addEventListener('click', (e) => {
+      const link = e.target.closest('a');
+      if (link && link.hostname === window.location.hostname) {
+        e.preventDefault();
+        this.navigateWithTransition(link.href);
+      }
+    });
+  }
+  
+  navigateWithTransition(url) {
+    const transition = document.createElement('div');
+    transition.className = 'page-transition active';
+    transition.innerHTML = `
+      <div class="loading-spinner"></div>
+    `;
+    document.body.appendChild(transition);
+    
+    setTimeout(() => {
+      window.location.href = url;
+    }, 300);
+  }
+}
+
+// Initialize navigation when DOM is ready
+document.addEventListener('DOMContentLoaded', () => {
+  new NavigationManager();
+});
+</script>
+
+<style>
+.loading-spinner {
+  width: 40px;
+  height: 40px;
+  border: 3px solid rgba(0, 212, 170, 0.2);
+  border-top: 3px solid var(--accent-primary);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@media (max-width: 768px) {
+  .nav-links {
+    display: none !important;
+  }
+  
+  .status-indicator {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.5rem;
+  }
+}
+</style>

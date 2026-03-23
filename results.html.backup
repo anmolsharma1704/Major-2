@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodeSense - Evaluation Results</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Source+Code+Pro:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    /* Reset & base */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font-family: 'Inter', sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      min-height: 100vh;
+    }
+    a {
+      text-decoration: none;
+      color: inherit;
+    }
+    img {
+      max-width: 100%;
+      display: block;
+    }
+
+    /* Animated gradient background */
+    .bg-gradient {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, #1e293b, #0f172a, #1e3a8a, #0f172a);
+      background-size: 400% 400%;
+      animation: gradientShift 12s ease infinite;
+      z-index: -2;
+    }
+    @keyframes gradientShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    /* Header bar */
+    .header {
+      position: sticky;
+      top: 0;
+      background: rgba(30, 41, 59, 0.35);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(37, 99, 235, 0.2);
+      padding: 1rem 1.5rem;
+      z-index: 1000;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .logo {
+      font-weight: 700;
+      font-size: 1.4rem;
+      color: #60a5fa;
+      user-select: none;
+    }
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: #94a3b8;
+    }
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      background: #10b981;
+      border-radius: 50%;
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+
+    /* Main content container */
+    .main-container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 2rem 1rem;
+    }
+
+    /* Glassmorphism card */
+    .glass-card {
+      background: rgba(30, 41, 59, 0.35);
+      backdrop-filter: blur(12px);
+      border-radius: 16px;
+      padding: 2rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 8px 32px rgba(37, 99, 235, 0.15);
+      border: 1px solid rgba(37, 99, 235, 0.2);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    .glass-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 12px 40px rgba(37, 99, 235, 0.25);
+    }
+
+    /* Section titles */
+    .section-title {
+      font-weight: 700;
+      font-size: 1.3rem;
+      color: #60a5fa;
+      margin-bottom: 1.5rem;
+    }
+
+    /* Quality Score Section */
+    .score-section {
+      text-align: center;
+      padding: 3rem 1rem;
+    }
+    .score-circle {
+      width: 180px;
+      height: 180px;
+      margin: 0 auto 2rem;
+      position: relative;
+    }
+    .score-circle svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+    .score-circle-bg {
+      fill: none;
+      stroke: rgba(37, 99, 235, 0.2);
+      stroke-width: 12;
+    }
+    .score-circle-progress {
+      fill: none;
+      stroke: #10b981;
+      stroke-width: 12;
+      stroke-linecap: butt;
+      stroke-dasharray: 565.48;
+      stroke-dashoffset: 565.48;
+      animation: fillCircle 2s ease-out forwards;
+    }
+    @keyframes fillCircle {
+      to {
+        stroke-dashoffset: var(--target-offset, 565.48);
+      }
+    }
+    .score-text {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-weight: 700;
+      font-size: 2.5rem;
+      color: #10b981;
+    }
+    .score-label {
+      font-weight: 700;
+      font-size: 1.5rem;
+      color: #e2e8f0;
+      margin-bottom: 0.5rem;
+    }
+    .score-subtext {
+      font-weight: 500;
+      font-size: 1rem;
+      color: #94a3b8;
+      max-width: 400px;
+      margin: 0 auto;
+    }
+
+    /* Test case results table */
+    .results-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 1rem;
+    }
+    .results-table th,
+    .results-table td {
+      padding: 0.75rem;
+      text-align: left;
+      border-bottom: 1px solid rgba(37, 99, 235, 0.2);
+    }
+    .results-table th {
+      font-weight: 600;
+      color: #60a5fa;
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .results-table td {
+      font-family: 'Source Code Pro', monospace;
+      font-size: 0.9rem;
+    }
+    .status-pass {
+      background: rgba(16, 185, 129, 0.2);
+      color: #10b981;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      font-weight: 600;
+      text-align: center;
+    }
+    .status-fail {
+      background: rgba(239, 68, 68, 0.2);
+      color: #ef4444;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    /* Static analysis items */
+    .analysis-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid rgba(37, 99, 235, 0.1);
+    }
+    .analysis-item:last-child {
+      border-bottom: none;
+    }
+    .analysis-label {
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+    .analysis-value {
+      font-weight: 500;
+      color: #94a3b8;
+    }
+    .analysis-value.warning {
+      color: #f59e0b;
+    }
+    .analysis-value.none {
+      color: #10b981;
+    }
+
+    /* Code block */
+    .code-block {
+      background: rgba(15, 23, 42, 0.7);
+      border-radius: 8px;
+      padding: 1rem;
+      margin: 1rem 0;
+      font-family: 'Source Code Pro', monospace;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      overflow-x: auto;
+      border: 1px solid rgba(37, 99, 235, 0.2);
+    }
+    
+    .code-block pre {
+      margin: 0;
+      padding: 0;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+    
+    .code-block code {
+      color: #e2e8f0;
+      font-family: 'Source Code Pro', monospace;
+      white-space: pre-wrap;
+    }
+
+    /* Validation badge */
+    .validation-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(16, 185, 129, 0.2);
+      color: #10b981;
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      font-weight: 600;
+      margin-top: 1rem;
+    }
+    .validation-badge::before {
+      content: '✓';
+      font-weight: 700;
+      font-size: 1.1rem;
+    }
+
+    /* Action button */
+    .btn-action {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 1rem 2.5rem;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 1.1rem;
+      cursor: pointer;
+      transition: transform 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+      position: relative;
+      overflow: hidden;
+      margin: 2rem auto 0;
+      display: block;
+    }
+    .btn-action::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 0;
+      height: 0;
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      transition: width 0.6s, height 0.6s;
+    }
+    .btn-action:hover::before {
+      width: 300px;
+      height: 300px;
+    }
+    .btn-action:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.6);
+      background-color: #1e40af;
+    }
+
+    /* Score Breakdown Styles */
+    .score-breakdown {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .breakdown-item {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.75rem;
+      background: rgba(15, 23, 42, 0.3);
+      border-radius: 8px;
+      border: 1px solid rgba(37, 99, 235, 0.2);
+    }
+    .breakdown-label {
+      flex: 1;
+      font-weight: 600;
+      color: #93c5fd;
+      font-size: 0.9rem;
+    }
+    .breakdown-score {
+      min-width: 60px;
+      text-align: right;
+      font-weight: 700;
+      color: #60a5fa;
+      font-size: 0.9rem;
+    }
+    .breakdown-bar {
+      flex: 1;
+      height: 8px;
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 4px;
+      overflow: hidden;
+      max-width: 100px;
+    }
+    .breakdown-progress {
+      height: 100%;
+      background: linear-gradient(90deg, #3b82f6, #60a5fa);
+      border-radius: 4px;
+      transition: width 0.8s ease;
+      width: 0%;
+    }
+
+    /* Fade-in animation */
+    .fade-in {
+      opacity: 0;
+      transform: translateY(20px);
+      animation: fadeInUp 0.8s ease forwards;
+    }
+    @keyframes fadeInUp {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 768px) {
+      .main-container {
+        padding: 1rem;
+      }
+      .glass-card {
+        padding: 1.5rem;
+      }
+      .score-circle {
+        width: 150px;
+        height: 150px;
+      }
+      .score-text {
+        font-size: 2rem;
+      }
+      .score-label {
+        font-size: 1.2rem;
+      }
+      .results-table {
+        font-size: 0.8rem;
+      }
+      .results-table th,
+      .results-table td {
+        padding: 0.5rem;
+      }
+      .header {
+        padding: 0.75rem 1rem;
+      }
+      .logo {
+        font-size: 1.2rem;
+      }
+      .status {
+        font-size: 0.85rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-gradient"></div>
+  
+  <header class="header">
+    <div class="logo">CodeSense</div>
+    <div class="status">
+      <div class="status-dot"></div>
+      <span>Evaluation Complete</span>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- Quality Score Section -->
+    <div class="glass-card fade-in" style="animation-delay: 0.1s;">
+      <div class="score-section">
+        <div class="score-circle">
+          <svg viewBox="0 0 200 200">
+            <circle class="score-circle-bg" cx="100" cy="100" r="90"></circle>
+            <circle class="score-circle-progress" cx="100" cy="100" r="90"></circle>
+          </svg>
+          <div class="score-text">4.2</div>
+        </div>
+        <div class="score-label">Overall Code Quality Rating</div>
+        <div class="score-subtext">Based on static analysis, test case validation, and logical robustness.</div>
+      </div>
+    </div>
+
+    <!-- Score Breakdown -->
+    <div class="glass-card fade-in" style="animation-delay: 0.15s;">
+      <h2 class="section-title">Score Breakdown</h2>
+      <div class="score-breakdown">
+        <div class="breakdown-item">
+          <div class="breakdown-label">Test Case Validation</div>
+          <div class="breakdown-score" id="testCasesScore">2.0/2.0</div>
+          <div class="breakdown-bar">
+            <div class="breakdown-progress" id="testCasesProgress"></div>
+          </div>
+        </div>
+        <div class="breakdown-item">
+          <div class="breakdown-label">Syntax Check</div>
+          <div class="breakdown-score" id="syntaxScore">1.0/1.0</div>
+          <div class="breakdown-bar">
+            <div class="breakdown-progress" id="syntaxProgress"></div>
+          </div>
+        </div>
+        <div class="breakdown-item">
+          <div class="breakdown-label">Runtime Stability</div>
+          <div class="breakdown-score" id="runtimeScore">1.0/1.0</div>
+          <div class="breakdown-bar">
+            <div class="breakdown-progress" id="runtimeProgress"></div>
+          </div>
+        </div>
+        <div class="breakdown-item">
+          <div class="breakdown-label">Logical Robustness</div>
+          <div class="breakdown-score" id="logicalScore">1.0/1.0</div>
+          <div class="breakdown-bar">
+            <div class="breakdown-progress" id="logicalProgress"></div>
+          </div>
+        </div>
+        <div class="breakdown-item">
+          <div class="breakdown-label">Performance</div>
+          <div class="breakdown-score" id="performanceScore">1.0/1.0</div>
+          <div class="breakdown-bar">
+            <div class="breakdown-progress" id="performanceProgress"></div>
+          </div>
+        </div>
+        <div class="breakdown-item">
+          <div class="breakdown-label">Complexity</div>
+          <div class="breakdown-score" id="complexityScore">1.0/1.0</div>
+          <div class="breakdown-bar">
+            <div class="breakdown-progress" id="complexityProgress"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Performance Metrics -->
+    <div class="glass-card fade-in" style="animation-delay: 0.2s;">
+      <h2 class="section-title">Performance Metrics</h2>
+      <div class="analysis-item">
+        <span class="analysis-label">Execution Time</span>
+        <span class="analysis-value" id="executionTime">Not measured</span>
+      </div>
+      <div class="analysis-item">
+        <span class="analysis-label">Memory Used</span>
+        <span class="analysis-value" id="memoryUsed">Not measured</span>
+      </div>
+    </div>
+
+    <!-- Test Case Results -->
+    <div class="glass-card fade-in" style="animation-delay: 0.25s;">
+      <h2 class="section-title">Test Case Validation</h2>
+      <table class="results-table">
+        <thead>
+          <tr>
+            <th>Input</th>
+            <th>Expected Output</th>
+            <th>Actual Output</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>[1, 2, 3]</td>
+            <td>6</td>
+            <td>6</td>
+            <td><span class="status-pass">✔ Pass</span></td>
+          </tr>
+          <tr>
+            <td>[4, 5, 6]</td>
+            <td>15</td>
+            <td>15</td>
+            <td><span class="status-pass">✔ Pass</span></td>
+          </tr>
+          <tr>
+            <td>[0, -1, 1]</td>
+            <td>0</td>
+            <td>0</td>
+            <td><span class="status-pass">✔ Pass</span></td>
+          </tr>
+          <tr>
+            <td>[]</td>
+            <td>0</td>
+            <td>None</td>
+            <td><span class="status-fail">✘ Fail</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Static Analysis Summary -->
+    <div class="glass-card fade-in" style="animation-delay: 0.35s;">
+      <h2 class="section-title">Static Analysis Report</h2>
+      <div class="analysis-item">
+        <span class="analysis-label">Syntax Errors</span>
+        <span class="analysis-value none" id="syntaxErrors">None</span>
+      </div>
+      <div class="analysis-item">
+        <span class="analysis-label">Unused Imports</span>
+        <span class="analysis-value" id="unusedImports">None</span>
+      </div>
+      <div class="analysis-item">
+        <span class="analysis-label">Long Functions</span>
+        <span class="analysis-value" id="longFunctions">None</span>
+      </div>
+      <div class="analysis-item">
+        <span class="analysis-label">Global Variables</span>
+        <span class="analysis-value" id="globalVariables">None</span>
+      </div>
+    </div>
+
+    <!-- Complexity Analysis -->
+    <div class="glass-card fade-in" style="animation-delay: 0.4s;">
+      <h2 class="section-title">Complexity Analysis</h2>
+      <div class="analysis-item">
+        <span class="analysis-label">Cyclomatic Complexity</span>
+        <span class="analysis-value" id="cyclomaticComplexity">Not available</span>
+      </div>
+      <div class="analysis-item">
+        <span class="analysis-label">Maximum Loop Depth</span>
+        <span class="analysis-value" id="maxLoopDepth">Not available</span>
+      </div>
+      <div class="analysis-item">
+        <span class="analysis-label">Recursive Functions</span>
+        <span class="analysis-value" id="recursiveFunctions">Not available</span>
+      </div>
+    </div>
+
+    <!-- AI Optimization -->
+    <div class="glass-card fade-in" style="animation-delay: 0.45s;">
+      <h2 class="section-title">AI Optimization Suggestion</h2>
+      <p style="margin-bottom: 1rem; color: #94a3b8;">
+        The AI engine identified opportunities to improve code efficiency and readability. 
+        The optimized version reduces computational complexity by using built-in functions 
+        and adds proper input validation to handle edge cases.
+      </p>
+      <div class="code-block">
+        <pre><code id="optimizedCode">def sum_array(arr):
+    """Calculate sum of array elements with input validation."""
+    if not arr:
+        return 0
+    return sum(arr)
+
+# Optimized version:
+# - Handles empty input gracefully
+# - Uses built-in sum() for better performance
+# - Added docstring for documentation</code></pre>
+      </div>
+      <div class="validation-badge">Re-Validated Successfully</div>
+    </div>
+
+    <!-- Action Button -->
+    <button class="btn-action fade-in" style="animation-delay: 0.5s;" onclick="window.location.href='evaluate.html'">
+      Run Another Evaluation
+    </button>
+  </main>
+
+  <script>
+    // Load and display evaluation results
+    window.addEventListener('load', () => {
+      const results = sessionStorage.getItem('evaluationResults');
+      const submittedCode = sessionStorage.getItem('submittedCode');
+      const submittedLanguage = sessionStorage.getItem('submittedLanguage');
+      
+      console.log('Results found:', !!results);
+      console.log('Code found:', !!submittedCode);
+      console.log('Language found:', !!submittedLanguage);
+      
+      if (!results) {
+        console.log('No results found, staying on page');
+        // Show a message instead of redirecting
+        document.querySelector('.main-container').innerHTML = `
+          <div class="glass-card fade-in">
+            <h2 class="section-title">No Evaluation Results</h2>
+            <p>No evaluation results found. Please run an evaluation first.</p>
+            <button class="btn-action" onclick="window.location.href='evaluate.html'">
+              Go to Evaluation
+            </button>
+          </div>
+        `;
+        return;
+      }
+      
+      try {
+        const data = JSON.parse(results);
+        console.log('Parsed data:', data);
+        displayResults(data, submittedCode, submittedLanguage);
+      } catch (error) {
+        console.error('Error parsing results:', error);
+        document.querySelector('.main-container').innerHTML = `
+          <div class="glass-card fade-in">
+            <h2 class="section-title">Error Loading Results</h2>
+            <p>There was an error loading the evaluation results.</p>
+            <button class="btn-action" onclick="window.location.href='evaluate.html'">
+              Go to Evaluation
+            </button>
+          </div>
+        `;
+      }
+    });
+    
+    function displayResults(data, code, language) {
+      // Update score
+      const scoreText = document.querySelector('.score-text');
+      const score = data.score || 0;
+      scoreText.textContent = score.toFixed(1);
+      
+      // Update score circle progress (now out of 5 instead of 2)
+      const progressCircle = document.querySelector('.score-circle-progress');
+      const radius = 90; // SVG circle radius
+      const circumference = 2 * Math.PI * radius; // Dynamic circumference calculation
+      const percentage = score / 5;
+      const offset = circumference * (1 - percentage);
+      
+      // Set the correct stroke-dasharray and stroke-dashoffset
+      progressCircle.style.strokeDasharray = circumference;
+      progressCircle.style.setProperty('--target-offset', offset);
+      
+      // Update score color based on value (new thresholds for 5-point scale)
+      if (score >= 4.0) {
+        progressCircle.style.stroke = '#10b981';
+        scoreText.style.color = '#10b981';
+      } else if (score >= 2.5) {
+        progressCircle.style.stroke = '#f59e0b';
+        scoreText.style.color = '#f59e0b';
+      } else {
+        progressCircle.style.stroke = '#ef4444';
+        scoreText.style.color = '#ef4444';
+      }
+      
+      // Update score breakdown
+      if (data.score_breakdown) {
+        updateScoreBreakdown(data.score_breakdown);
+      }
+      
+      // Update test case results
+      const tbody = document.querySelector('.results-table tbody');
+      tbody.innerHTML = '';
+      
+      if (data.execution_results && data.execution_results.details) {
+        data.execution_results.details.forEach(detail => {
+          const row = document.createElement('tr');
+          const statusClass = detail.passed ? 'status-pass' : 'status-fail';
+          const statusText = detail.passed ? '✔ Pass' : '✘ Fail';
+          
+          row.innerHTML = `
+            <td>${escapeHtml(detail.input)}</td>
+            <td>${escapeHtml(detail.expected)}</td>
+            <td>${escapeHtml(detail.actual)}</td>
+            <td><span class="${statusClass}">${statusText}</span></td>
+          `;
+          tbody.appendChild(row);
+        });
+      }
+      
+      // Update static analysis (simplified for now)
+      updateStaticAnalysis(data);
+      
+      // Update AI optimization section
+      updateAIOptimization(data, code);
+    }
+    
+    function updateScoreBreakdown(breakdown) {
+      // Update test cases score
+      const testCasesScore = document.getElementById('testCasesScore');
+      const testCasesProgress = document.getElementById('testCasesProgress');
+      testCasesScore.textContent = `${breakdown.test_cases.toFixed(1)}/2.0`;
+      testCasesProgress.style.width = `${(breakdown.test_cases / 2.0) * 100}%`;
+      
+      // Update syntax score
+      const syntaxScore = document.getElementById('syntaxScore');
+      const syntaxProgress = document.getElementById('syntaxProgress');
+      syntaxScore.textContent = `${breakdown.syntax.toFixed(1)}/1.0`;
+      syntaxProgress.style.width = `${(breakdown.syntax / 1.0) * 100}%`;
+      
+      // Update runtime stability score
+      const runtimeScore = document.getElementById('runtimeScore');
+      const runtimeProgress = document.getElementById('runtimeProgress');
+      runtimeScore.textContent = `${breakdown.runtime_stability.toFixed(1)}/1.0`;
+      runtimeProgress.style.width = `${(breakdown.runtime_stability / 1.0) * 100}%`;
+      
+      // Update logical robustness score
+      const logicalScore = document.getElementById('logicalScore');
+      const logicalProgress = document.getElementById('logicalProgress');
+      logicalScore.textContent = `${breakdown.logical_robustness.toFixed(1)}/1.0`;
+      logicalProgress.style.width = `${(breakdown.logical_robustness / 1.0) * 100}%`;
+      
+      // Update performance score
+      const performanceScore = document.getElementById('performanceScore');
+      const performanceProgress = document.getElementById('performanceProgress');
+      performanceScore.textContent = `${breakdown.performance.toFixed(1)}/1.0`;
+      performanceProgress.style.width = `${(breakdown.performance / 1.0) * 100}%`;
+      
+      // Update complexity score
+      const complexityScore = document.getElementById('complexityScore');
+      const complexityProgress = document.getElementById('complexityProgress');
+      const complexityValue = breakdown.complexity ?? 0;
+      complexityScore.textContent = `${complexityValue.toFixed(1)}/1.0`;
+      complexityProgress.style.width = `${(complexityValue / 1.0) * 100}%`;
+      
+      // Color code progress bars based on performance
+      const progressBars = [
+        { bar: testCasesProgress, score: breakdown.test_cases, max: 2.0 },
+        { bar: syntaxProgress, score: breakdown.syntax, max: 1.0 },
+        { bar: runtimeProgress, score: breakdown.runtime_stability, max: 1.0 },
+        { bar: logicalProgress, score: breakdown.logical_robustness, max: 1.0 },
+        { bar: performanceProgress, score: breakdown.performance, max: 1.0 },
+        { bar: complexityProgress, score: complexityValue, max: 1.0 }
+      ];
+      
+      progressBars.forEach(({ bar, score, max }) => {
+        const percentage = (score / max) * 100;
+        if (percentage >= 100) {
+          bar.style.background = 'linear-gradient(90deg, #10b981, #34d399)';
+        } else if (percentage >= 50) {
+          bar.style.background = 'linear-gradient(90deg, #f59e0b, #fbbf24)';
+        } else {
+          bar.style.background = 'linear-gradient(90deg, #ef4444, #f87171)';
+        }
+      });
+    }
+    
+    function updateStaticAnalysis(data) {
+      // Use detailed static analysis from the backend
+      const staticAnalysis = data.static_analysis || {};
+      
+      // Update syntax errors
+      const syntaxErrorsEl = document.getElementById('syntaxErrors');
+      if (syntaxErrorsEl) {
+        const syntaxError = staticAnalysis.syntax_error || 'None';
+        syntaxErrorsEl.textContent = syntaxError;
+        syntaxErrorsEl.className = syntaxError === 'None' || syntaxError === '' ? 'analysis-value none' : 'analysis-value warning';
+      }
+      
+      // Update unused imports
+      const unusedImportsEl = document.getElementById('unusedImports');
+      if (unusedImportsEl) {
+        const unusedImports = staticAnalysis.code_smells?.unused_imports || [];
+        if (unusedImports.length === 0) {
+          unusedImportsEl.textContent = 'None';
+          unusedImportsEl.className = 'analysis-value none';
+        } else {
+          unusedImportsEl.textContent = unusedImports.join(', ');
+          unusedImportsEl.className = 'analysis-value warning';
+        }
+      }
+      
+      // Update long functions
+      const longFunctionsEl = document.getElementById('longFunctions');
+      if (longFunctionsEl) {
+        const longFunctions = staticAnalysis.code_smells?.long_functions || [];
+        if (longFunctions.length === 0) {
+          longFunctionsEl.textContent = 'None';
+          longFunctionsEl.className = 'analysis-value none';
+        } else {
+          longFunctionsEl.textContent = longFunctions.join(', ');
+          longFunctionsEl.className = 'analysis-value warning';
+        }
+      }
+      
+      // Update global variables
+      const globalVariablesEl = document.getElementById('globalVariables');
+      if (globalVariablesEl) {
+        const globalVariables = staticAnalysis.code_smells?.global_variables || [];
+        if (globalVariables.length === 0) {
+          globalVariablesEl.textContent = 'None';
+          globalVariablesEl.className = 'analysis-value none';
+        } else {
+          globalVariablesEl.textContent = globalVariables.join(', ');
+          globalVariablesEl.className = 'analysis-value warning';
+        }
+      }
+      
+      // Update complexity analysis
+      const complexity = staticAnalysis.complexity_analysis;
+      
+      // Update cyclomatic complexity
+      const cyclomaticComplexityEl = document.getElementById('cyclomaticComplexity');
+      if (cyclomaticComplexityEl) {
+        if (complexity && complexity.cyclomatic_complexity !== undefined) {
+          cyclomaticComplexityEl.textContent = complexity.cyclomatic_complexity;
+          cyclomaticComplexityEl.className = complexity.cyclomatic_complexity <= 10 ? 'analysis-value none' : 'analysis-value warning';
+        } else {
+          cyclomaticComplexityEl.textContent = 'Not available';
+          cyclomaticComplexityEl.className = 'analysis-value warning';
+        }
+      }
+      
+      // Update maximum loop depth
+      const maxLoopDepthEl = document.getElementById('maxLoopDepth');
+      if (maxLoopDepthEl) {
+        if (complexity && complexity.max_loop_depth !== undefined) {
+          maxLoopDepthEl.textContent = complexity.max_loop_depth;
+          maxLoopDepthEl.className = complexity.max_loop_depth <= 3 ? 'analysis-value none' : 'analysis-value warning';
+        } else {
+          maxLoopDepthEl.textContent = 'Not available';
+          maxLoopDepthEl.className = 'analysis-value warning';
+        }
+      }
+      
+      // Update recursive functions
+      const recursiveFunctionsEl = document.getElementById('recursiveFunctions');
+      if (recursiveFunctionsEl) {
+        if (complexity && complexity.recursive_functions) {
+          if (complexity.recursive_functions.length === 0) {
+            recursiveFunctionsEl.textContent = 'None';
+            recursiveFunctionsEl.className = 'analysis-value none';
+          } else {
+            recursiveFunctionsEl.textContent = complexity.recursive_functions.join(', ');
+            recursiveFunctionsEl.className = 'analysis-value warning';
+          }
+        } else {
+          recursiveFunctionsEl.textContent = 'Not available';
+          recursiveFunctionsEl.className = 'analysis-value warning';
+        }
+      }
+    }
+    
+    function updateAIOptimization(data, code) {
+      // Show basic optimization suggestion
+      const passedTests = data.execution_results?.passed || 0;
+      const totalTests = data.execution_results?.total || 0;
+      
+      let suggestion = '';
+      if (passedTests === totalTests && totalTests > 0) {
+        suggestion = 'Your code passed all test cases successfully! The code appears to be working correctly.';
+      } else if (passedTests > 0) {
+        suggestion = `Your code passed ${passedTests} out of ${totalTests} test cases. Consider reviewing the failed test cases to improve your solution.`;
+      } else {
+        suggestion = 'Your code did not pass any test cases. Please review your implementation and test cases.';
+      }
+      
+      // Safely update suggestion text
+      const suggestionText = document.querySelector('.glass-card:nth-child(4) p');
+      if (suggestionText) {
+        suggestionText.textContent = suggestion;
+      }
+      
+      // Show submitted code in the code block with proper formatting
+      const optimizedCodeEl = document.getElementById('optimizedCode');
+      if (optimizedCodeEl && code) {
+        optimizedCodeEl.textContent = code;
+      }
+    }
+    
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+    
+    // Start animations
+    document.querySelectorAll('.fade-in').forEach(el => {
+      el.style.animationPlayState = 'running';
+    });
+  </script>
+</body>
+</html>

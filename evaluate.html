@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Code Evaluation - CodeSense</title>
+  
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="assets/img/logo.svg">
+  
+  <!-- Global Styles -->
+  <link rel="stylesheet" href="assets/css/global.css">
+  
+  <style>
+    /* Evaluation Page Specific Styles */
+    .evaluation-container {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      min-height: calc(100vh - 70px - 4rem);
+    }
+    
+    .left-panel, .right-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+    
+    .code-editor-section {
+      flex: 1;
+    }
+    
+    .test-cases-section {
+      flex: 1;
+    }
+    
+    .code-input {
+      width: 100%;
+      min-height: 400px;
+      background: var(--bg-tertiary);
+      border: 2px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+      font-family: 'Monaco', 'Courier New', monospace;
+      font-size: 0.9rem;
+      color: var(--text-primary);
+      resize: vertical;
+      transition: all var(--transition-fast);
+    }
+    
+    .code-input:focus {
+      outline: none;
+      border-color: var(--accent-primary);
+      box-shadow: 0 0 0 3px rgba(0, 212, 170, 0.1);
+    }
+    
+    .language-selector {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      background: var(--bg-tertiary);
+      border: 2px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--radius-md);
+      color: var(--text-primary);
+      font-size: 0.95rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+    
+    .language-selector:focus {
+      outline: none;
+      border-color: var(--accent-primary);
+    }
+    
+    .test-cases-container {
+      max-height: 400px;
+      overflow-y: auto;
+      padding-right: 0.5rem;
+    }
+    
+    .test-cases-container::-webkit-scrollbar {
+      width: 6px;
+    }
+    
+    .test-cases-container::-webkit-scrollbar-track {
+      background: var(--bg-tertiary);
+      border-radius: 3px;
+    }
+    
+    .test-cases-container::-webkit-scrollbar-thumb {
+      background: var(--accent-primary);
+      border-radius: 3px;
+    }
+    
+    .test-case {
+      background: var(--bg-tertiary);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+      margin-bottom: 1rem;
+      position: relative;
+      transition: all var(--transition-fast);
+    }
+    
+    .test-case:hover {
+      border-color: rgba(0, 212, 170, 0.3);
+      transform: translateY(-2px);
+    }
+    
+    .test-case-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    
+    .test-case-remove {
+      background: transparent;
+      border: none;
+      color: var(--error);
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0.25rem 0.5rem;
+      border-radius: var(--radius-sm);
+      transition: background-color var(--transition-fast);
+    }
+    
+    .test-case-remove:hover {
+      background: rgba(239, 68, 68, 0.2);
+    }
+    
+    .test-case-fields {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+    
+    .test-input-field {
+      width: 100%;
+      min-height: 80px;
+      background: var(--bg-primary);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--radius-sm);
+      padding: 0.5rem;
+      font-family: 'Monaco', 'Courier New', monospace;
+      font-size: 0.85rem;
+      color: var(--text-primary);
+      resize: vertical;
+      transition: all var(--transition-fast);
+    }
+    
+    .test-input-field:focus {
+      outline: none;
+      border-color: var(--accent-primary);
+      box-shadow: 0 0 0 2px rgba(0, 212, 170, 0.1);
+    }
+    
+    .btn-add-test {
+      width: 100%;
+      background: transparent;
+      border: 2px dashed rgba(0, 212, 170, 0.5);
+      color: var(--accent-primary);
+      padding: 1rem;
+      border-radius: var(--radius-md);
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+    
+    .btn-add-test:hover {
+      border-color: var(--accent-primary);
+      background: rgba(0, 212, 170, 0.1);
+      transform: translateY(-2px);
+    }
+    
+    .btn-evaluate {
+      width: 100%;
+      background: var(--accent-gradient);
+      color: var(--bg-primary);
+      border: none;
+      padding: 1.5rem 2rem;
+      border-radius: var(--radius-lg);
+      font-weight: 700;
+      font-size: 1.1rem;
+      cursor: pointer;
+      transition: all var(--transition-normal);
+      box-shadow: 0 4px 15px rgba(0, 212, 170, 0.3);
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .btn-evaluate::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 0;
+      height: 0;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      transition: width 0.6s, height 0.6s;
+    }
+    
+    .btn-evaluate:hover::before {
+      width: 400px;
+      height: 400px;
+    }
+    
+    .btn-evaluate:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 25px rgba(0, 212, 170, 0.4);
+    }
+    
+    .btn-evaluate.loading {
+      pointer-events: none;
+      opacity: 0.8;
+    }
+    
+    .btn-evaluate.loading::after {
+      content: '';
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      top: 50%;
+      left: 50%;
+      margin-left: -10px;
+      margin-top: -10px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top: 2px solid white;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    
+    .status-section {
+      background: var(--bg-glass);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      text-align: center;
+    }
+    
+    .status-indicator-large {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      font-size: 1rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+    
+    .status-dot-large {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--success);
+      animation: statusPulse 2s ease-in-out infinite;
+    }
+    
+    .status-dot-large.evaluating {
+      background: var(--warning);
+      animation: evaluatingPulse 1s ease-in-out infinite;
+    }
+    
+    .status-dot-large.error {
+      background: var(--error);
+      animation: none;
+    }
+    
+    @keyframes evaluatingPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(1.2); }
+    }
+    
+    .progress-bar {
+      width: 100%;
+      height: 4px;
+      background: var(--bg-tertiary);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-top: 1rem;
+      opacity: 0;
+      transition: opacity var(--transition-fast);
+    }
+    
+    .progress-bar.active {
+      opacity: 1;
+    }
+    
+    .progress-fill {
+      height: 100%;
+      background: var(--accent-gradient);
+      border-radius: 2px;
+      width: 0%;
+      animation: progressAnimation 3s ease-in-out infinite;
+    }
+    
+    @keyframes progressAnimation {
+      0% { width: 0%; }
+      50% { width: 70%; }
+      100% { width: 100%; }
+    }
+    
+    @media (max-width: 1024px) {
+      .evaluation-container {
+        grid-template-columns: 1fr;
+        gap: 2rem;
+      }
+      
+      .test-case-fields {
+        grid-template-columns: 1fr;
+      }
+    }
+    
+    @media (max-width: 768px) {
+      .main-content {
+        padding: 1rem;
+      }
+      
+      .glass-card {
+        padding: 1.5rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Animated Background -->
+  <div class="animated-bg"></div>
+  
+  <!-- Navigation -->
+  <div id="navigation-container"></div>
+  
+  <!-- Main Content -->
+  <main class="main-content">
+    <div class="evaluation-container">
+      <!-- Left Panel -->
+      <div class="left-panel">
+        <!-- Code Editor Section -->
+        <div class="glass-card code-editor-section fade-in">
+          <h2 class="section-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="16 18 22 12 16 6"/>
+              <polyline points="8 6 2 12 8 18"/>
+            </svg>
+            Code Input
+          </h2>
+          
+          <select class="language-selector" id="languageSelect">
+            <option value="python">Python</option>
+          </select>
+          
+          <textarea 
+            class="code-input" 
+            id="codeInput" 
+            placeholder="Enter your Python code here..."
+            spellcheck="false"
+          ></textarea>
+        </div>
+        
+        <!-- Status Section -->
+        <div class="status-section fade-in-delay-1">
+          <div class="status-indicator-large" id="evaluationStatus">
+            <div class="status-dot-large" id="statusDotLarge"></div>
+            <span id="statusTextLarge">Ready to evaluate</span>
+          </div>
+          <div class="progress-bar" id="progressBar">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Right Panel -->
+      <div class="right-panel">
+        <!-- Test Cases Section -->
+        <div class="glass-card test-cases-section fade-in-delay-2">
+          <h2 class="section-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/>
+              <line x1="16" y1="17" x2="8" y2="17"/>
+              <polyline points="10 9 9 9 8 9"/>
+            </svg>
+            Test Cases
+          </h2>
+          
+          <div class="test-cases-container" id="testCasesContainer">
+            <div class="test-case" data-index="0">
+              <div class="test-case-header">
+                <span>Test Case 1</span>
+                <button class="test-case-remove" onclick="removeTestCase(0)">Remove</button>
+              </div>
+              <div class="test-case-fields">
+                <textarea class="test-input-field" placeholder="Input" rows="5"></textarea>
+                <textarea class="test-input-field" placeholder="Expected Output" rows="3"></textarea>
+              </div>
+            </div>
+          </div>
+          
+          <button class="btn-add-test" onclick="addTestCase()">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            Add Test Case
+          </button>
+        </div>
+        
+        <!-- Evaluate Button -->
+        <button class="btn-evaluate fade-in-delay-3" id="evaluateBtn" onclick="runEvaluation()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="5 3 19 12 5 21 5 3"/>
+          </svg>
+          Run Secure Evaluation
+        </button>
+      </div>
+    </div>
+  </main>
+  
+  <script>
+    // Load navigation component
+    fetch('components/navigation.html')
+      .then(response => response.text())
+      .then(html => {
+        document.getElementById('navigation-container').innerHTML = html;
+      });
+    
+    let testCaseCount = 1;
+
+    // Add new test case
+    function addTestCase() {
+      const container = document.getElementById('testCasesContainer');
+      const newCount = container.children.length + 1;
+      
+      const testCaseDiv = document.createElement('div');
+      testCaseDiv.className = 'test-case';
+      testCaseDiv.setAttribute('data-index', newCount - 1);
+      testCaseDiv.innerHTML = `
+        <div class="test-case-header">
+          <span>Test Case ${newCount}</span>
+          <button class="test-case-remove" onclick="removeTestCase(${newCount - 1})">Remove</button>
+        </div>
+        <div class="test-case-fields">
+          <textarea class="test-input-field" placeholder="Input" rows="5"></textarea>
+          <textarea class="test-input-field" placeholder="Expected Output" rows="3"></textarea>
+        </div>
+      `;
+      container.appendChild(testCaseDiv);
+    }
+
+    // Remove test case
+    function removeTestCase(index) {
+      const testCase = document.querySelector(`[data-index="${index}"]`);
+      if (testCase && document.querySelectorAll('.test-case').length > 1) {
+        testCase.remove();
+        updateTestCaseNumbers();
+      }
+    }
+
+    // Update test case numbers
+    function updateTestCaseNumbers() {
+      const testCases = document.querySelectorAll('.test-case');
+      testCases.forEach((testCase, i) => {
+        testCase.dataset.index = i;
+        testCase.querySelector('.test-case-header span').textContent = `Test Case ${i + 1}`;
+        testCase.querySelector('.test-case-remove').setAttribute('onclick', `removeTestCase(${i})`);
+      });
+      testCaseCount = testCases.length;
+    }
+
+    // Update evaluation status
+    function updateEvaluationStatus(status, type = 'ready') {
+      const statusDot = document.getElementById('statusDotLarge');
+      const statusText = document.getElementById('statusTextLarge');
+      const progressBar = document.getElementById('progressBar');
+      const progressFill = document.getElementById('progressFill');
+      
+      statusText.textContent = status;
+      
+      // Update status dot
+      statusDot.className = 'status-dot-large';
+      if (type === 'evaluating') {
+        statusDot.classList.add('evaluating');
+        progressBar.classList.add('active');
+      } else if (type === 'error') {
+        statusDot.classList.add('error');
+        progressBar.classList.remove('active');
+      } else {
+        progressBar.classList.remove('active');
+      }
+    }
+
+    // Run evaluation with enhanced UX
+    async function runEvaluation() {
+      const btn = document.getElementById('evaluateBtn');
+      const originalContent = btn.innerHTML;
+      
+      // Get form data
+      const language = document.getElementById('languageSelect').value;
+      const code = document.getElementById('codeInput').value;
+      
+      // Collect test cases
+      const testCases = [];
+      const testCaseElements = document.querySelectorAll('.test-case');
+      testCaseElements.forEach(testCase => {
+        const inputFields = testCase.querySelectorAll('.test-input-field');
+        const inputValue = inputFields[0].value;
+        const expectedOutput = inputFields[1].value;
+        
+        console.log("RAW INPUT:", JSON.stringify(inputValue));
+        
+        testCases.push({ input: inputValue, expected_output: expectedOutput });
+      });
+      
+      // Validate inputs
+      if (!code.trim()) {
+        updateEvaluationStatus('Please enter some code to evaluate', 'error');
+        return;
+      }
+      
+      // Test cases are now optional - remove validation
+      
+      // Update UI for evaluation
+      btn.classList.add('loading');
+      btn.innerHTML = 'Evaluating...';
+      updateEvaluationStatus('Running secure analysis...', 'evaluating');
+      
+      try {
+        const response = await fetch('http://localhost:8000/submit', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            language,
+            code,
+            test_cases: testCases
+          })
+        });
+        
+        console.log('Response status:', response.status);
+        console.log('Response ok:', response.ok);
+        
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        
+        const result = await response.json();
+        console.log('API result:', result);
+        
+        // Store results for results page
+        sessionStorage.setItem('evaluationResults', JSON.stringify(result));
+        sessionStorage.setItem('submittedCode', code);
+        sessionStorage.setItem('submittedLanguage', language);
+        
+        console.log('Stored in sessionStorage');
+        console.log('Results stored:', sessionStorage.getItem('evaluationResults'));
+        
+        // Success state
+        btn.classList.remove('loading');
+        btn.innerHTML = '✓ Evaluation Complete';
+        btn.style.background = 'linear-gradient(135deg, #10b981, #34d399)';
+        updateEvaluationStatus('Analysis complete! Redirecting...', 'success');
+        
+        // Redirect to results page after a short delay
+        setTimeout(() => {
+          console.log('Redirecting to results.html');
+          window.location.href = 'results.html';
+        }, 1500);
+        
+      } catch (error) {
+        console.error('Evaluation failed:', error);
+        btn.classList.remove('loading');
+        btn.innerHTML = '✗ Evaluation Failed';
+        btn.style.background = 'linear-gradient(135deg, #ef4444, #f87171)';
+        updateEvaluationStatus('Failed to connect to backend', 'error');
+        
+        // Reset button after delay
+        setTimeout(() => {
+          btn.innerHTML = originalContent;
+          btn.style.background = '';
+          updateEvaluationStatus('Ready to evaluate', 'ready');
+        }, 3000);
+      }
+    }
+
+    // Page load animations
+    window.addEventListener('load', () => {
+      document.querySelectorAll('.fade-in').forEach(el => {
+        el.style.animationPlayState = 'running';
+      });
+      document.querySelectorAll('.fade-in-delay-1').forEach(el => {
+        el.style.animationPlayState = 'running';
+      });
+      document.querySelectorAll('.fade-in-delay-2').forEach(el => {
+        el.style.animationPlayState = 'running';
+      });
+      document.querySelectorAll('.fade-in-delay-3').forEach(el => {
+        el.style.animationPlayState = 'running';
+      });
+    });
+  </script>
+</body>
+</html>

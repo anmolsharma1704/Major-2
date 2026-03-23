@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodeSense - Initializing Intelligent Code Engine</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* Reset & base */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font-family: 'Inter', sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow: hidden;
+      height: 100vh;
+    }
+    a {
+      text-decoration: none;
+      color: inherit;
+    }
+    img {
+      max-width: 100%;
+      display: block;
+    }
+
+    /* Animated gradient background */
+    .bg-gradient {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, #1e293b, #0f172a, #1e3a8a, #0f172a);
+      background-size: 400% 400%;
+      animation: gradientShift 12s ease infinite;
+      z-index: -2;
+    }
+    @keyframes gradientShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    /* Glassmorphism center panel */
+    .glass-panel {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 90%;
+      max-width: 500px;
+      background: rgba(30, 41, 59, 0.35);
+      backdrop-filter: blur(12px);
+      border-radius: 20px;
+      padding: 3rem 2.5rem;
+      box-shadow: 0 8px 32px rgba(37, 99, 235, 0.15);
+      border: 1px solid rgba(37, 99, 235, 0.2);
+      animation: float 6s ease-in-out infinite;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      user-select: none;
+    }
+    @keyframes float {
+      0%, 100% { transform: translate(-50%, -50%) translateY(0); }
+      50% { transform: translate(-50%, -50%) translateY(-10px); }
+    }
+
+    /* Project name */
+    .project-name {
+      font-weight: 700;
+      font-size: 3rem;
+      color: #60a5fa;
+      margin-bottom: 2rem;
+      letter-spacing: -0.02em;
+    }
+
+    /* Typing animation container */
+    .typing-container {
+      min-height: 6rem;
+      margin-bottom: 2rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .typing-line {
+      font-weight: 600;
+      font-size: 1.1rem;
+      color: #93c5fd;
+      opacity: 0;
+      animation: fadeInTyping 1s ease-out forwards;
+    }
+    .typing-line.active {
+      opacity: 1;
+    }
+    .typing-line.completed {
+      color: #60a5fa;
+    }
+    @keyframes fadeInTyping {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Primary button */
+    .btn-init {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 1rem 2.5rem;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 1.2rem;
+      cursor: pointer;
+      transition: transform 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+      margin-bottom: 1.5rem;
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+    }
+    .btn-init::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 0;
+      height: 0;
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      transition: width 0.6s, height 0.6s;
+    }
+    .btn-init:hover::before {
+      width: 300px;
+      height: 300px;
+    }
+    .btn-init:hover {
+      transform: scale(1.05);
+      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.6);
+      background-color: #1e40af;
+    }
+
+    /* Subtitle */
+    .subtitle {
+      font-weight: 500;
+      font-size: 0.95rem;
+      color: #64748b;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 600px) {
+      .glass-panel {
+        width: 95%;
+        padding: 2rem 1.5rem;
+      }
+      .project-name {
+        font-size: 2.4rem;
+      }
+      .typing-line {
+        font-size: 1rem;
+      }
+      .btn-init {
+        padding: 0.9rem 2rem;
+        font-size: 1.1rem;
+      }
+      .subtitle {
+        font-size: 0.85rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-gradient"></div>
+  <div class="glass-panel">
+    <h1 class="project-name">CodeSense</h1>
+    <div class="typing-container" id="typingContainer">
+      <div class="typing-line" data-text="Booting Static Analysis..."></div>
+      <div class="typing-line" data-text="Securing Docker Sandbox..."></div>
+      <div class="typing-line" data-text="Preparing Deterministic Scoring..."></div>
+      <div class="typing-line" data-text="AI Optimization Engine Ready."></div>
+    </div>
+    <button class="btn-init" id="initBtn">Initialize CodeSense</button>
+    <div class="subtitle">Secure • Deterministic • AI-Assisted</div>
+  </div>
+
+  <script>
+    // Typing animation sequence
+    const lines = [
+      { text: 'Booting Static Analysis...', delay: 600 },
+      { text: 'Securing Docker Sandbox...', delay: 1500 },
+      { text: 'Preparing Deterministic Scoring...', delay: 2400 },
+      { text: 'AI Optimization Engine Ready.', delay: 3300 }
+    ];
+
+    const typingContainer = document.getElementById('typingContainer');
+    const lineElements = typingContainer.querySelectorAll('.typing-line');
+    let currentLineIndex = 0;
+
+    function typeLine(index) {
+      if (index >= lineElements.length) return;
+      const lineEl = lineElements[index];
+      const targetText = lines[index].text;
+      let charIndex = 0;
+      lineEl.classList.add('active');
+      lineEl.textContent = '';
+
+      const typeInterval = setInterval(() => {
+        if (charIndex < targetText.length) {
+          lineEl.textContent += targetText[charIndex];
+          charIndex++;
+        } else {
+          clearInterval(typeInterval);
+          lineEl.classList.add('completed');
+          // Move to next line after a pause
+          setTimeout(() => {
+            typeLine(index + 1);
+          }, 300);
+        }
+      }, 45);
+    }
+
+    // Start typing on page load
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        typeLine(0);
+      }, 400);
+    });
+
+    // Button click handler
+    document.getElementById('initBtn').addEventListener('click', () => {
+      // Fade out animation and redirect
+      const glassPanel = document.querySelector('.glass-panel');
+      const bgGradient = document.querySelector('.bg-gradient');
+      
+      glassPanel.style.transition = 'opacity 0.6s ease-out, transform 0.6s ease-out';
+      bgGradient.style.transition = 'opacity 0.6s ease-out';
+      
+      glassPanel.style.opacity = '0';
+      glassPanel.style.transform = 'translate(-50%, -50%) scale(0.95)';
+      bgGradient.style.opacity = '0.6';
+      
+      setTimeout(() => {
+        window.location.href = 'evaluate.html';
+      }, 600);
+    });
+  </script>
+</body>
+</html>
