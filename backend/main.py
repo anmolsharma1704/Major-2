@@ -61,19 +61,46 @@ async def submit_code(submission: SubmissionRequest):
                 execution_results=empty_execution_results,
                 performance_metrics=empty_performance_metrics,
                 score=0.0,
-                score_breakdown=empty_score_breakdown
+                score_breakdown=empty_score_breakdown,
+                score_max=5.0,
+                raw_score=0.0,
+                raw_max=0.0,
+                test_case_mode=(len(submission.test_cases) > 0)
             )
         
-        # Validate language (currently only Python supported)
-        if submission.language.lower() != "python":
-            raise HTTPException(status_code=400, detail="Only Python is currently supported")
+        # Detect mode
+        has_test_cases = len(submission.test_cases) > 0
         
-        # Validate that we have test cases (remove this requirement)
-        # if not submission.test_cases:
-        #     raise HTTPException(status_code=400, detail="At least one test case is required")
-        
-        # Execute code against test cases (will handle empty test cases)
-        test_results, raw_score, score_breakdown, performance_metrics = executor.execute_code(submission.code, submission.test_cases)
+        if has_test_cases:
+            # TEST CASE MODE
+            test_results, raw_score, score_breakdown, performance_metrics = executor.execute_code(
+                submission.code, submission.test_cases
+            )
+        else:
+            # STATIC MODE (NO TEST CASES)
+            test_results = []
+            
+            from models.schemas import ScoreBreakdown, PerformanceMetrics
+            
+            score_breakdown = ScoreBreakdown(
+                test_cases=None,
+                syntax=1.0 if static_analysis.syntax_valid else 0.0,
+                runtime_stability=1.0,
+                logical_robustness=None,
+                performance=0.5,
+                complexity=0.0  # will be updated later
+            )
+            
+            performance_metrics = PerformanceMetrics(
+                execution_time_sec=None,
+                memory_used_mb=None
+            )
+            
+            raw_score = (
+                score_breakdown.syntax +
+                score_breakdown.runtime_stability +
+                score_breakdown.performance
+            )
         
         # Calculate complexity score based on static analysis
         if static_analysis.syntax_valid and static_analysis.complexity_analysis:
@@ -94,31 +121,39 @@ async def submit_code(submission: SubmissionRequest):
         # Update the score breakdown with complexity score
         score_breakdown.complexity = complexity_score
         
-        # Recalculate raw score with complexity included
-        raw_score = 0.0
-        if score_breakdown.test_cases is not None:
-            raw_score += score_breakdown.test_cases
-        raw_score += score_breakdown.syntax
-        raw_score += score_breakdown.runtime_stability
-        if score_breakdown.logical_robustness is not None:
-            raw_score += score_breakdown.logical_robustness
-        raw_score += score_breakdown.performance
-        raw_score += score_breakdown.complexity
+        # Update raw_score in static mode after complexity calculation
+        if not has_test_cases:
+            raw_score += score_breakdown.complexity
+        else:
+            # Recalculate raw score with complexity included (test case mode)
+            raw_score = 0.0
+            if score_breakdown.test_cases is not None:
+                raw_score += score_breakdown.test_cases
+            raw_score += score_breakdown.syntax
+            raw_score += score_breakdown.runtime_stability
+            if score_breakdown.logical_robustness is not None:
+                raw_score += score_breakdown.logical_robustness
+            raw_score += score_breakdown.performance
+            raw_score += score_breakdown.complexity
         
         # Calculate maximum possible score dynamically
         has_test_cases = len(submission.test_cases) > 0
+        test_case_mode = has_test_cases
         max_possible_score = 0.0
         
-        if has_test_cases:
+        if test_case_mode:
             max_possible_score += 2.0  # test_cases
             max_possible_score += 1.0  # logical_robustness
+            max_possible_score += 1.0  # runtime_stability
         max_possible_score += 1.0  # syntax
-        max_possible_score += 1.0  # runtime_stability
         max_possible_score += 1.0  # performance
         max_possible_score += 1.0  # complexity
         
         # Normalize final score to 5-point scale
-        normalized_score = (raw_score / max_possible_score) * 5
+        if max_possible_score == 0:
+            normalized_score = 0
+        else:
+            normalized_score = (raw_score / max_possible_score) * 5
         normalized_score = round(normalized_score, 2)
         
         # Ensure exact 5.0 when raw_score equals max_possible_score (handles floating point precision)
@@ -170,7 +205,7 @@ async def optimize_code(request: CodeRequest):
     
     try:
         # Run static analysis first
-        static_analysis = analyze_code(request.code)
+        static_analysis = StaticAnalysisResult(**analyze_code(request.code))
         
         # Convert static analysis to dict for LLM service
         analysis_dict = {

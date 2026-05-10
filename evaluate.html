@@ -416,6 +416,16 @@
           </button>
         </div>
         
+        <!-- Navigation Buttons -->
+        <div class="navigation-buttons" style="display: flex; gap: 1rem; margin-top: 1rem;">
+          <button class="btn-back" onclick="window.location.href='index.html'" style="flex: 1; background: transparent; border: 2px solid rgba(255, 255, 255, 0.2); color: var(--text-primary); padding: 1rem; border-radius: var(--radius-md); cursor: pointer; transition: all var(--transition-fast); display: flex; align-items: center; justify-content: center; gap: 0.5rem;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M19 12H5M12 19l-7-7 7-7"/>
+            </svg>
+            Back to Home
+          </button>
+        </div>
+        
         <!-- Evaluate Button -->
         <button class="btn-evaluate fade-in-delay-3" id="evaluateBtn" onclick="runEvaluation()">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -521,6 +531,10 @@
         
         testCases.push({ input: inputValue, expected_output: expectedOutput });
       });
+      
+      // Store original test cases globally for revalidation
+      window.originalTestCases = testCases;
+      console.log("Original test cases stored:", testCases);
       
       // Validate inputs
       if (!code.trim()) {

@@ -60,15 +60,31 @@ def analyze_code(code: str) -> Dict:
         result["syntax_valid"] = False
         result["syntax_error"] = f"Line {e.lineno}: {e.msg}"
         return result
+    except Exception as e:
+        result["syntax_valid"] = False
+        result["syntax_error"] = f"Parse error: {str(e)}"
+        return result
     
     # 2) Basic Metrics
-    result["metrics"] = _calculate_metrics(code, tree)
+    try:
+        result["metrics"] = _calculate_metrics(code, tree)
+    except Exception as e:
+        result["metrics"] = {"functions": 0, "classes": 0, "lines": 0, "imports": 0}
+        print(f"Warning: Error calculating metrics: {e}")
     
     # 3) Code Smell Checks
-    result["code_smells"] = _check_code_smells(code, tree)
+    try:
+        result["code_smells"] = _check_code_smells(code, tree)
+    except Exception as e:
+        result["code_smells"] = {"long_functions": [], "unused_imports": [], "global_variables": []}
+        print(f"Warning: Error checking code smells: {e}")
     
     # 4) Complexity Analysis
-    result["complexity_analysis"] = _analyze_complexity(tree)
+    try:
+        result["complexity_analysis"] = _analyze_complexity(tree)
+    except Exception as e:
+        result["complexity_analysis"] = {"cyclomatic_complexity": 0, "max_loop_depth": 0, "recursive_functions": []}
+        print(f"Warning: Error analyzing complexity: {e}")
     
     return result
 
@@ -120,7 +136,11 @@ def _check_code_smells(code: str, tree: ast.AST) -> Dict[str, list]:
     code_smells["long_functions"] = _count_long_functions(tree, 30)
     
     # Check for global variables (assignments at module level)
-    code_smells["global_variables"] = _count_global_variables(tree)
+    try:
+        code_smells["global_variables"] = _count_global_variables(tree)
+    except Exception as e:
+        code_smells["global_variables"] = []
+        print(f"Warning: Could not parse global variables: {e}")
     
     return code_smells
 
@@ -181,42 +201,49 @@ def _count_global_variables(tree: ast.AST) -> List[str]:
     """Get names of global variables at module level."""
     global_variables = []
     
-    # Build parent map for proper scope tracking
-    parent_map = {}
-    for node in ast.walk(tree):
-        for child in ast.iter_child_nodes(node):
-            parent_map[child] = node
-    
-    # Find assignments at module level
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Assign):
-            # Check if this assignment is at module level
-            parent = parent_map.get(node)
-            if parent is None:
-                # Should not happen, but handle gracefully
-                continue
-            
-            # Walk up the parent chain to find the containing scope
-            current_parent = parent
-            is_module_level = True
-            
-            while current_parent is not None:
-                if isinstance(current_parent, (ast.FunctionDef, ast.ClassDef, ast.AsyncFunctionDef)):
-                    # This assignment is inside a function or class, not global
-                    is_module_level = False
-                    break
-                if isinstance(current_parent, ast.Module):
-                    # We've reached the module level
-                    break
-                current_parent = parent_map.get(current_parent)
-            
-            if is_module_level:
-                # This is a module-level assignment
-                for target in node.targets:
-                    if isinstance(target, ast.Name):
-                        global_variables.append(target.id)
+    try:
+        # Find assignments at module level
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign):
+                # Check if this assignment is at module level
+                is_module_level = _is_module_level_assignment(node, tree)
+                
+                if is_module_level:
+                    # This is a module-level assignment
+                    for target in node.targets:
+                        if isinstance(target, ast.Name):
+                            global_variables.append(target.id)
+        
+        # Also check for global statements
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Global):
+                for name in node.names:
+                    if name not in global_variables:
+                        global_variables.append(name)
+                        
+    except Exception as e:
+        # Handle parsing errors gracefully
+        print(f"Warning: Error parsing global variables: {e}")
+        return []
     
     return global_variables
+
+def _is_module_level_assignment(node, tree):
+    """Check if an assignment is at module level."""
+    # Simple heuristic: if no enclosing function/class, it's module level
+    # Walk up from the node to find if we're inside a function/class
+    for parent in ast.walk(tree):
+        if isinstance(parent, (ast.FunctionDef, ast.ClassDef, ast.AsyncFunctionDef)):
+            if _node_contains_child(parent, node):
+                return False
+    return True
+
+def _node_contains_child(parent, child):
+    """Check if a parent node contains a specific child node."""
+    for subnode in ast.iter_child_nodes(parent):
+        if subnode is child:
+            return True
+    return False
 
 
 def _analyze_complexity(tree: ast.AST) -> Dict[str, any]:

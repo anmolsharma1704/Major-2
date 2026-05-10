@@ -309,6 +309,51 @@
       font-weight: 600;
     }
     
+    /* Similarity Score Styles */
+    .similarity-excellent {
+      color: var(--success);
+      font-weight: 600;
+    }
+    
+    .similarity-good {
+      color: #10b981;
+      font-weight: 500;
+    }
+    
+    .similarity-fair {
+      color: #f59e0b;
+      font-weight: 500;
+    }
+    
+    .similarity-poor {
+      color: #ef4444;
+      font-weight: 500;
+    }
+    
+    .similarity-very-poor {
+      color: #dc2626;
+      font-weight: 600;
+    }
+    
+    .similarity-unknown {
+      color: #6b7280;
+      font-weight: 500;
+    }
+    
+    .score-reason {
+      font-size: 0.8rem;
+      color: #6b7280;
+      margin-top: 0.5rem;
+      font-style: italic;
+      line-height: 1.4;
+      max-width: 400px;
+    }
+    
+    .score-reason strong {
+      color: #374151;
+      font-weight: 600;
+    }
+    
     /* Expandable Sections */
     .expandable-section {
       margin-bottom: 1rem;
@@ -1070,6 +1115,7 @@
                     <th>Input</th>
                     <th>Expected</th>
                     <th>Actual</th>
+                    <th>Similarity</th>
                     <th>Status</th>
                   </tr>
                 </thead>
@@ -1112,7 +1158,7 @@
                     </svg>
                   </div>
                   <div class="metric-value" id="functionCount">0</div>
-                  <div class="metric-label">Functions</div>
+                  <div class="metric-label">Functions:</div>
                 </div>
                 
                 <div class="metric-card">
@@ -1124,7 +1170,7 @@
                     </svg>
                   </div>
                   <div class="metric-value" id="classCount">0</div>
-                  <div class="metric-label">Classes</div>
+                  <div class="metric-label">Classes:</div>
                 </div>
                 
                 <div class="metric-card">
@@ -1135,7 +1181,7 @@
                     </svg>
                   </div>
                   <div class="metric-value" id="lineCount">0</div>
-                  <div class="metric-label">Lines of Code</div>
+                  <div class="metric-label">Lines of Code:</div>
                 </div>
                 
                 <div class="metric-card">
@@ -1147,7 +1193,7 @@
                     </svg>
                   </div>
                   <div class="metric-value" id="importCount">0</div>
-                  <div class="metric-label">Imports</div>
+                  <div class="metric-label">Imports:</div>
                 </div>
                 
                 <div class="metric-card">
@@ -1370,6 +1416,9 @@
             <div class="score-improvement" id="scoreImprovement">+0.0 points improvement</div>
           </div>
           
+          <!-- Improvement Indicators -->
+          <div id="improvementIndicators" style="display: flex; gap: 1rem; margin-top: 1rem; flex-wrap: wrap;"></div>
+          
           <div class="action-buttons">
             <button class="btn btn-primary" onclick="revalidateOptimizedCode()" id="revalidateBtn" style="display: none;">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1384,6 +1433,13 @@
               </svg>
               Run Another Evaluation
             </button>
+            <button class="btn btn-secondary" onclick="window.location.href='index.html'">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                <polyline points="9 22 9 12 15 12 15 22"/>
+              </svg>
+              Back to Home
+            </button>
           </div>
         </div>
       </section>
@@ -1391,6 +1447,9 @@
   </main>
   
   <script>
+    // Backend API URL
+    const API_URL = 'http://127.0.0.1:8000';
+    
     // Load navigation component
     fetch('components/navigation.html')
       .then(response => response.text())
@@ -1648,10 +1707,38 @@
           const statusClass = detail.passed ? 'status-pass' : 'status-fail';
           const statusText = detail.passed ? '✔ Pass' : '✘ Fail';
           
+          // Format similarity score display
+          let similarityDisplay = 'N/A';
+          let similarityClass = 'similarity-unknown';
+          
+          if (detail.similarity_score !== null && detail.similarity_score !== undefined) {
+            const score = detail.similarity_score;
+            similarityDisplay = `${(score * 100).toFixed(1)}%`;
+            
+            // Color code based on similarity
+            if (score >= 0.95) {
+              similarityClass = 'similarity-excellent';
+            } else if (score >= 0.8) {
+              similarityClass = 'similarity-good';
+            } else if (score >= 0.6) {
+              similarityClass = 'similarity-fair';
+            } else if (score >= 0.4) {
+              similarityClass = 'similarity-poor';
+            } else {
+              similarityClass = 'similarity-very-poor';
+            }
+            
+            // Add similarity type if available
+            if (detail.similarity_type) {
+              similarityDisplay += ` (${detail.similarity_type})`;
+            }
+          }
+          
           row.innerHTML = `
             <td><div class="table-content-scroll">${escapeHtml(detail.input)}</div></td>
             <td><div class="table-content-scroll">${escapeHtml(detail.expected)}</div></td>
             <td><div class="table-content-scroll">${escapeHtml(detail.actual)}</div></td>
+            <td><span class="${similarityClass}">${similarityDisplay}</span></td>
             <td><span class="${statusClass}">${statusText}</span></td>
           `;
           tbody.appendChild(row);
@@ -1661,11 +1748,10 @@
     
     // Premium AI Optimization Functions
     let originalCode = '';
-    let optimizedCode = '';
     let aiOptimizationData = null;
 
-    // Start AI Optimization
-    function startAIOptimization() {
+    // Start AI Optimization - Calls real Ollama backend
+    async function startAIOptimization() {
       const code = sessionStorage.getItem('submittedCode');
       if (!code) {
         alert('No code found to optimize. Please run an evaluation first.');
@@ -1678,53 +1764,140 @@
       document.getElementById('aiEmptyState').style.display = 'none';
       document.getElementById('aiLoading').style.display = 'block';
       
-      // Simulate AI processing
-      setTimeout(() => {
-        performAIOptimization(code);
-      }, 2000);
-    }
+      try {
+        // Call real backend /optimize endpoint
+        const response = await fetch(`${API_URL}/optimize`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            language: 'python',
+            code: code
+          }),
+        });
 
-    // Perform AI Optimization (simulated)
-    function performAIOptimization(code) {
-      // Hide loading state
-      document.getElementById('aiLoading').style.display = 'none';
-      
-      // Generate optimized version (simple simulation)
-      optimizedCode = generateOptimizedCode(code);
-      
-      // Display results
-      displayOptimizationResults(code, optimizedCode);
-    }
+        if (!response.ok) {
+          if (response.status === 503) {
+            throw new Error('Ollama service not available. Please ensure Ollama is running.');
+          }
+          throw new Error('Optimization failed: ' + response.statusText);
+        }
 
-    // Generate optimized code (simulation)
-    function generateOptimizedCode(code) {
-      // Simple optimization simulation
-      let optimized = code;
-      
-      // Add common improvements
-      if (!optimized.includes('"""') && !optimized.includes("'''")) {
-        // Add docstring if missing
-        optimized = optimized.replace(/def (\w+)/, 'def $1\n    """Optimized function."""');
+        const data = await response.json();
+        
+        // Store optimized code from backend
+        const generatedOptimizedCode = data.optimized_code || code;
+        sessionStorage.setItem('optimizedCode', generatedOptimizedCode);
+        window.optimizedCode = generatedOptimizedCode;
+        optimizedCode = generatedOptimizedCode;
+        
+        // Store explanation and improvements for display
+        aiOptimizationData = {
+          explanation: data.explanation,
+          improvements: data.improvements
+        };
+        
+        console.log("Optimized Code Stored:", generatedOptimizedCode?.substring(0, 100) + '...');
+        
+        // Hide loading and display results
+        document.getElementById('aiLoading').style.display = 'none';
+        displayOptimizationResults(code, optimizedCode);
+        
+      } catch (error) {
+        console.error('Optimization error:', error);
+        document.getElementById('aiLoading').style.display = 'none';
+        
+        // Show error and fallback to original code
+        const errorMessage = error.message || 'Unknown error';
+        alert('AI Optimization failed: ' + errorMessage + '\n\nFalling back to original code.');
+        
+        // Fallback to original code
+        sessionStorage.setItem('optimizedCode', code);
+        window.optimizedCode = code;
+        optimizedCode = code;
+        
+        aiOptimizationData = {
+          explanation: 'Optimization failed: ' + errorMessage,
+          improvements: ['Using original code']
+        };
+        
+        displayOptimizationResults(code, code);
       }
+    }
+
+    // Global variable to store optimized code
+    let optimizedCode = '';
+
+    // Revalidate optimized code
+    async function revalidateOptimized() {
+      if (!optimizedCode) return;
       
-      // Remove redundant imports (simulation)
-      optimized = optimized.replace(/import os\nimport sys\n/, '');
-      
-      // Add type hints (simulation)
-      optimized = optimized.replace(/def (\w+)\(([^)]*)\):/, 'def $1($2) -> any:');
-      
-      return optimized;
+      // Simple frontend syntax check for the common AI error
+      if (optimizedCode.includes('def __init__ """')) {
+        showStatus('AI generated invalid syntax. Revalidation cancelled to protect score.', 'error');
+        return;
+      }
+
+      const revalidateBtn = document.getElementById('revalidateBtn');
+      revalidateBtn.disabled = true;
+      revalidateBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Revalidating...';
+
+      try {
+        const response = await fetch(`${API_URL}/submit`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            code: optimizedCode,
+            test_cases: currentTestCases || []
+          }),
+        });
+
+        if (!response.ok) throw new Error('Revalidation failed');
+        
+        const data = await response.json();
+        
+        // Show the score comparison section
+        document.getElementById('scoreComparison').style.display = 'block';
+        
+        // Calculate and display improvement
+        calculateScoreImprovement(originalResult, data);
+        
+        showStatus('Revalidation complete!', 'success');
+      } catch (error) {
+        console.error('Revalidation error:', error);
+        showStatus('Error during revalidation', 'error');
+      } finally {
+        revalidateBtn.disabled = false;
+        revalidateBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i>Revalidate Optimized Code';
+      }
     }
 
     // Display optimization results
     function displayOptimizationResults(original, optimized) {
-      // Show all sections
+      // Store globally for revalidation
+      optimizedCode = optimized;
+      originalResult = original;
+      
+      // Show all sections except score comparison (shown after revalidation)
       document.getElementById('optimizationSummary').style.display = 'block';
       document.getElementById('codeComparison').style.display = 'grid';
       document.getElementById('aiExplanation').style.display = 'block';
-      document.getElementById('scoreComparison').style.display = 'block';
-      document.getElementById('revalidateBtn').style.display = 'inline-flex';
+      document.getElementById('scoreComparison').style.display = 'none';
       
+      // Show the revalidate button
+      const revalidateBtn = document.getElementById('revalidateBtn');
+      if (optimized && optimized.trim() !== '') {
+        revalidateBtn.style.display = 'inline-flex';
+        revalidateBtn.disabled = false;
+        revalidateBtn.style.visibility = 'visible';
+        revalidateBtn.innerHTML = '<i class="fas fa-sync-alt mr-2"></i>Revalidate Optimized Code';
+      } else {
+        revalidateBtn.style.display = 'none';
+      }
+
       // Populate summary
       populateOptimizationSummary();
       
@@ -1733,9 +1906,6 @@
       
       // Generate AI explanation
       generateAIExplanation(original, optimized);
-      
-      // Calculate and display score improvement
-      calculateScoreImprovement();
     }
 
     // Populate optimization summary
@@ -1750,7 +1920,7 @@
       const grid = document.getElementById('improvementGrid');
       grid.innerHTML = '';
       
-      improvements.forEach((improvement, index) => {
+      improvements.forEach((improvement) => {
         const item = document.createElement('div');
         item.className = 'improvement-item';
         item.innerHTML = `
@@ -1836,39 +2006,322 @@
       const explanationText = document.getElementById('aiExplanationText');
       const improvementList = document.getElementById('improvementList');
       
-      explanationText.textContent = 'I analyzed your code and identified several opportunities for improvement. The optimized version focuses on better performance, readability, and adherence to Python best practices.';
+      // Generate explanation text
+      explanationText.textContent = 'AI has analyzed your code and suggested optimizations to improve performance, readability, and maintainability.';
       
+      // Generate improvement list
       const improvements = [
-        'Added comprehensive docstrings for better documentation',
-        'Removed redundant imports to reduce overhead',
-        'Improved variable naming for clarity',
-        'Optimized algorithm complexity from O(n²) to O(n)',
-        'Added type hints for better code maintainability',
-        'Implemented error handling for edge cases'
+        'Reduced code complexity',
+        'Improved variable naming',
+        'Optimized algorithmic efficiency',
+        'Enhanced code structure'
       ];
       
-      improvementList.innerHTML = '';
-      improvements.forEach(improvement => {
-        const li = document.createElement('li');
-        li.innerHTML = `<span class="improvement-bullet">•</span>${improvement}`;
-        improvementList.appendChild(li);
-      });
+      improvementList.innerHTML = improvements.map(imp => `<li>${imp}</li>`).join('');
     }
 
-    // Calculate and display score improvement
+    // Escape HTML helper function
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // Calculate score improvement
+
+    // Calculate and display score improvement with detailed reasoning (only after actual revalidation)
     function calculateScoreImprovement() {
-      const results = sessionStorage.getItem('evaluationResults');
-      if (!results) return;
+      // This function should only be called after actual revalidation
+      const originalResults = sessionStorage.getItem('originalResults');
+      const optimizedResults = sessionStorage.getItem('optimizedResults');
       
-      const data = JSON.parse(results);
-      const originalScore = data.score || 0;
-      const optimizedScore = Math.min(originalScore + 0.8, 6.0); // Simulate improvement
+      if (!originalResults || !optimizedResults) {
+        // No revalidation data available yet
+        document.getElementById('originalScore').textContent = '0.0';
+        document.getElementById('optimizedScore').textContent = '0.0';
+        document.getElementById('scoreImprovement').textContent = 'Run revalidation to see comparison';
+        return;
+      }
+      
+      const original = JSON.parse(originalResults);
+      const optimized = JSON.parse(optimizedResults);
+      
+      const originalScore = original.score || 0;
+      const optimizedScore = Math.min(optimized.score || 0, 5.0); // Cap at 5.0
       
       document.getElementById('originalScore').textContent = originalScore.toFixed(1);
       document.getElementById('optimizedScore').textContent = optimizedScore.toFixed(1);
       
       const improvement = optimizedScore - originalScore;
-      document.getElementById('scoreImprovement').textContent = `+${improvement.toFixed(1)} points improvement`;
+      
+      // Analyze score breakdown to provide reasons
+      const reasons = analyzeScoreChange(original, optimized);
+      
+      if (improvement > 0) {
+        document.getElementById('scoreImprovement').innerHTML = `
+          <div>+${improvement.toFixed(1)} points improvement</div>
+          <div class="score-reason">${reasons.improvement}</div>
+        `;
+      } else if (improvement < 0) {
+        document.getElementById('scoreImprovement').innerHTML = `
+          <div>${improvement.toFixed(1)} points decrease</div>
+          <div class="score-reason">${reasons.decrease}</div>
+        `;
+      } else {
+        document.getElementById('scoreImprovement').innerHTML = `
+          <div>No score change</div>
+          <div class="score-reason">${reasons.no_change}</div>
+        `;
+      }
+    }
+
+    // Analyze score breakdown to provide detailed reasons for changes
+    function analyzeScoreChange(original, optimized) {
+      const origBreakdown = original.score_breakdown || {};
+      const optBreakdown = optimized.score_breakdown || {};
+      
+      const reasons = {
+        improvement: '',
+        decrease: '',
+        no_change: 'Scores are identical in all categories'
+      };
+      
+      // Check each component for changes with detailed WHY analysis
+      const components = [
+        { name: 'Test cases', key: 'test_cases', weight: 2.0 },
+        { name: 'Syntax', key: 'syntax', weight: 1.0 },
+        { name: 'Runtime stability', key: 'runtime_stability', weight: 1.0 },
+        { name: 'Logical robustness', key: 'logical_robustness', weight: 1.0 },
+        { name: 'Performance', key: 'performance', weight: 1.0 },
+        { name: 'Complexity', key: 'complexity', weight: 1.0 }
+      ];
+      
+      const improvements = [];
+      const decreases = [];
+      
+      components.forEach(comp => {
+        const origVal = origBreakdown[comp.key];
+        const optVal = optBreakdown[comp.key];
+        
+        if (origVal !== undefined && optVal !== undefined && origVal !== optVal) {
+          const diff = optVal - origVal;
+          
+          if (diff > 0) {
+            const reason = getMetricImprovementReason(comp.key, original, optimized);
+            improvements.push(`${comp.name} improved (${origVal.toFixed(1)} → ${optVal.toFixed(1)}): ${reason}`);
+          } else if (diff < 0) {
+            const reason = getMetricDecreaseReason(comp.key, original, optimized);
+            decreases.push(`${comp.name} decreased (${origVal.toFixed(1)} → ${optVal.toFixed(1)}): ${reason}`);
+          }
+        }
+      });
+      
+      // Special cases for similarity-based scoring
+      if (origBreakdown.test_cases !== undefined && optBreakdown.test_cases !== undefined) {
+        const origTestScore = origBreakdown.test_cases;
+        const optTestScore = optBreakdown.test_cases;
+        
+        if (origTestScore < optTestScore) {
+          const similarityReason = getSimilarityImprovementReason(original.execution_results, optimized.execution_results);
+          improvements.push(`Test similarity improved: ${similarityReason}`);
+        } else if (origTestScore > optTestScore) {
+          const similarityReason = getSimilarityDecreaseReason(original.execution_results, optimized.execution_results);
+          decreases.push(`Test similarity decreased: ${similarityReason}`);
+        }
+      }
+      
+      // Build detailed explanations
+      if (improvements.length > 0) {
+        reasons.improvement = improvements.join(' | ');
+      }
+      
+      if (decreases.length > 0) {
+        reasons.decrease = decreases.join(' | ');
+      }
+      
+      return reasons;
+    }
+
+    // Get detailed reason WHY a metric improved
+    function getMetricImprovementReason(metricKey, original, optimized) {
+      switch(metricKey) {
+        case 'test_cases':
+          return 'Output similarity increased, better match with expected results';
+        case 'syntax':
+          return 'Code syntax validation passed, no syntax errors detected';
+        case 'runtime_stability':
+          return 'Code executed successfully without runtime errors or timeouts';
+        case 'logical_robustness':
+          return 'All test cases passed, logic is more robust and reliable';
+        case 'performance':
+          return getPerformanceImprovementReason(original, optimized);
+        case 'complexity':
+          return 'Code complexity reduced, more efficient structure';
+        default:
+          return 'Metric value increased';
+      }
+    }
+
+    // Get detailed reason WHY a metric decreased
+    function getMetricDecreaseReason(metricKey, original, optimized) {
+      switch(metricKey) {
+        case 'test_cases':
+          return 'Output similarity decreased, less accurate results';
+        case 'syntax':
+          return 'Syntax validation failed, syntax errors detected';
+        case 'runtime_stability':
+          return 'Runtime errors or timeouts occurred during execution';
+        case 'logical_robustness':
+          return 'Some test cases failed, logic issues detected';
+        case 'performance':
+          return getPerformanceDecreaseReason(original, optimized);
+        case 'complexity':
+          return 'Code complexity increased, less efficient structure';
+        default:
+          return 'Metric value decreased';
+      }
+    }
+
+    // Get detailed performance improvement reason
+    function getPerformanceImprovementReason(original, optimized) {
+      const origPerf = original.performance_metrics || {};
+      const optPerf = optimized.performance_metrics || {};
+      
+      const reasons = [];
+      
+      if (origPerf.execution_time_sec && optPerf.execution_time_sec) {
+        if (optPerf.execution_time_sec < origPerf.execution_time_sec) {
+          const improvement = ((origPerf.execution_time_sec - optPerf.execution_time_sec) / origPerf.execution_time_sec * 100).toFixed(1);
+          reasons.push(`execution time ${improvement}% faster`);
+        }
+      }
+      
+      if (origPerf.memory_used_mb && optPerf.memory_used_mb) {
+        if (optPerf.memory_used_mb < origPerf.memory_used_mb) {
+          const improvement = ((origPerf.memory_used_mb - optPerf.memory_used_mb) / origPerf.memory_used_mb * 100).toFixed(1);
+          reasons.push(`memory usage ${improvement}% lower`);
+        }
+      }
+      
+      return reasons.length > 0 ? reasons.join(', ') : 'performance metrics improved';
+    }
+
+    // Get detailed performance decrease reason
+    function getPerformanceDecreaseReason(original, optimized) {
+      const origPerf = original.performance_metrics || {};
+      const optPerf = optimized.performance_metrics || {};
+      
+      const reasons = [];
+      
+      if (origPerf.execution_time_sec && optPerf.execution_time_sec) {
+        if (optPerf.execution_time_sec > origPerf.execution_time_sec) {
+          const decrease = ((optPerf.execution_time_sec - origPerf.execution_time_sec) / origPerf.execution_time_sec * 100).toFixed(1);
+          reasons.push(`execution time ${decrease}% slower`);
+        }
+      }
+      
+      if (origPerf.memory_used_mb && optPerf.memory_used_mb) {
+        if (optPerf.memory_used_mb > origPerf.memory_used_mb) {
+          const decrease = ((optPerf.memory_used_mb - origPerf.memory_used_mb) / origPerf.memory_used_mb * 100).toFixed(1);
+          reasons.push(`memory usage ${decrease}% higher`);
+        }
+      }
+      
+      return reasons.length > 0 ? reasons.join(', ') : 'performance metrics degraded';
+    }
+
+    // Get detailed similarity improvement reason
+    function getSimilarityImprovementReason(origResults, optResults) {
+      if (!origResults?.details || !optResults?.details) return 'output accuracy improved';
+      
+      const improvements = [];
+      const betterTests = [];
+      
+      for (let i = 0; i < Math.min(origResults.details.length, optResults.details.length); i++) {
+        const origSim = origResults.details[i].similarity_score || 0;
+        const optSim = optResults.details[i].similarity_score || 0;
+        
+        if (optSim > origSim) {
+          const improvement = (optSim - origSim) * 100;
+          betterTests.push(`Test ${i+1}: +${improvement.toFixed(1)}%`);
+        }
+      }
+      
+      if (betterTests.length > 0) {
+        return `better output accuracy: ${betterTests.join(', ')}`;
+      }
+      
+      return 'overall output similarity improved';
+    }
+
+    // Get detailed similarity decrease reason
+    function getSimilarityDecreaseReason(origResults, optResults) {
+      if (!origResults?.details || !optResults?.details) return 'output accuracy decreased';
+      
+      const decreases = [];
+      const worseTests = [];
+      
+      for (let i = 0; i < Math.min(origResults.details.length, optResults.details.length); i++) {
+        const origSim = origResults.details[i].similarity_score || 0;
+        const optSim = optResults.details[i].similarity_score || 0;
+        
+        if (optSim < origSim) {
+          const decrease = (origSim - optSim) * 100;
+          worseTests.push(`Test ${i+1}: -${decrease.toFixed(1)}%`);
+        }
+      }
+      
+      if (worseTests.length > 0) {
+        return `worse output accuracy: ${worseTests.join(', ')}`;
+      }
+      
+      return 'overall output similarity decreased';
+    }
+
+    // Get specific improvement type for test case similarity
+    function getSimilarityImprovementType(origResults, optResults) {
+      if (!origResults?.details || !optResults?.details) return 'accuracy improved';
+      
+      let totalImprovement = 0;
+      let betterCount = 0;
+      
+      for (let i = 0; i < Math.min(origResults.details.length, optResults.details.length); i++) {
+        const origSim = origResults.details[i].similarity_score || 0;
+        const optSim = optResults.details[i].similarity_score || 0;
+        
+        if (optSim > origSim) {
+          totalImprovement += (optSim - origSim);
+          betterCount++;
+        }
+      }
+      
+      if (totalImprovement > 0.2) return 'significantly improved';
+      if (totalImprovement > 0.1) return 'moderately improved';
+      if (totalImprovement > 0.05) return 'slightly improved';
+      return 'maintained accuracy';
+    }
+
+    // Get specific decrease type for test case similarity
+    function getSimilarityDecreaseType(origResults, optResults) {
+      if (!origResults?.details || !optResults?.details) return 'accuracy decreased';
+      
+      let totalDecrease = 0;
+      let worseCount = 0;
+      
+      for (let i = 0; i < Math.min(origResults.details.length, optResults.details.length); i++) {
+        const origSim = origResults.details[i].similarity_score || 0;
+        const optSim = optResults.details[i].similarity_score || 0;
+        
+        if (optSim < origSim) {
+          totalDecrease += (origSim - optSim);
+          worseCount++;
+        }
+      }
+      
+      if (totalDecrease > 0.2) return 'significantly decreased';
+      if (totalDecrease > 0.1) return 'moderately decreased';
+      if (totalDecrease > 0.05) return 'slightly decreased';
+      return 'maintained accuracy';
     }
 
     // Update progress ring for dynamic score changes
@@ -1924,33 +2377,200 @@
     }
 
     // Revalidate optimized code
-    function revalidateOptimizedCode() {
-      if (!optimizedCode) {
-        alert('No optimized code available for revalidation.');
+    async function revalidateOptimizedCode() {
+      // Get optimized code from sessionStorage
+      const optimizedCode = sessionStorage.getItem('optimizedCode');
+      console.log('Revalidation clicked. Optimized Code from sessionStorage:', optimizedCode?.substring(0, 100) + '...');
+      
+      // Validate optimized code exists and is not empty
+      if (!optimizedCode || optimizedCode.trim() === '') {
+        alert('No optimized code available. Run AI Optimization first.');
         return;
       }
       
-      // Store optimized code for revalidation
-      sessionStorage.setItem('revalidationCode', optimizedCode);
+      try {
+        // Get original test cases from sessionStorage (stored during initial evaluation)
+        let originalTestCases = [];
+        const evaluationResults = sessionStorage.getItem('evaluationResults');
+        if (evaluationResults) {
+          const results = JSON.parse(evaluationResults);
+          // Extract test cases from the original evaluation if available
+          if (results.execution_results && results.execution_results.details) {
+            originalTestCases = results.execution_results.details.map(detail => ({
+              input: detail.input,
+              expected_output: detail.expected
+            }));
+          }
+        }
+        
+        // Fallback to window.originalTestCases if set from evaluate.html
+        if (originalTestCases.length === 0 && Array.isArray(window.originalTestCases)) {
+          originalTestCases = window.originalTestCases;
+        }
+        
+        console.log("Original test cases for revalidation:", originalTestCases);
+        
+        // Prepare validation payload
+        const payload = {
+          code: optimizedCode,
+          language: 'python',
+          test_cases: originalTestCases
+        };
+        
+        console.log('Revalidation payload:', payload);
+        
+        // Show loading state
+        const button = document.getElementById('revalidateBtn');
+        if (button) {
+          button.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9 9"/><path d="M9 9a9 9 0 0 1 9 9"/></svg> Revalidating...';
+          button.disabled = true;
+        }
+        
+        // Send optimized code to /submit endpoint for proper validation
+        const response = await fetch('http://localhost:8000/submit', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload)
+        });
+        
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error('Revalidation failed with status:', response.status, errorText);
+          throw new Error(`Revalidation failed: ${errorText}`);
+        }
+        
+        const result = await response.json();
+        console.log('Revalidation result:', result);
+        
+        // Store optimized results with proper metrics
+        sessionStorage.setItem('optimizedResults', JSON.stringify({
+          score: result.score,
+          raw_score: result.raw_score,
+          score_breakdown: result.score_breakdown,
+          complexity: result.static_analysis?.complexity_analysis,
+          execution_results: result.execution_results,
+          performance_metrics: result.performance_metrics,
+          test_case_mode: result.test_case_mode
+        }));
+        
+        // Display comparison with real data
+        displayComparison();
+        
+        // Update UI with actual revalidation results
+        updateScoreDisplay(result.score);
+        updateScoreBreakdown(result.score_breakdown);
+        updatePerformanceMetrics(result.performance_metrics);
+        updateTestResults(result);
+        
+        // Show success message with actual validation info
+        const scoreMessage = document.getElementById('scoreMessage');
+        const scoreSubmessage = document.getElementById('scoreSubmessage');
+        scoreMessage.textContent = 'Revalidation Complete!';
+        
+        if (result.test_case_mode === false) {
+          scoreSubmessage.textContent = 'Validated without test cases (static analysis only)';
+        } else {
+          const passedTests = result.execution_results?.passed || 0;
+          const totalTests = result.execution_results?.total || 0;
+          scoreSubmessage.textContent = `Validated with ${passedTests}/${totalTests} test cases passing`;
+        }
+        
+      } catch (error) {
+        console.error('Revalidation failed:', error);
+        alert(`Revalidation failed: ${error.message}`);
+      } finally {
+        // Reset button with fresh content
+        const button = document.getElementById('revalidateBtn');
+        if (button) {
+          button.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> Revalidate Optimized Code';
+          button.disabled = false;
+        }
+      }
+    }
+
+    // Display comparison between original and optimized results
+    function displayComparison() {
+      const originalResults = sessionStorage.getItem('originalResults');
+      const optimizedResults = sessionStorage.getItem('optimizedResults');
       
-      // Simulate revalidation with improved score
-      const currentScore = parseFloat(document.getElementById('heroScore').textContent);
-      const improvedScore = Math.min(currentScore + 0.8, 5.0);
+      if (!originalResults || !optimizedResults) {
+        return;
+      }
       
-      // Update score display and progress ring
-      updateScoreDisplay(improvedScore);
-      updateProgressRing(improvedScore);
+      const original = JSON.parse(originalResults);
+      const optimized = JSON.parse(optimizedResults);
       
-      // Show success message
-      const scoreMessage = document.getElementById('scoreMessage');
-      const scoreSubmessage = document.getElementById('scoreSubmessage');
-      scoreMessage.textContent = 'Revalidation Complete!';
-      scoreSubmessage.textContent = 'Optimized code shows improved performance';
+      // Show comparison card with null check
+      const comparisonCard = document.getElementById('scoreComparison');
+      if (comparisonCard) {
+        comparisonCard.style.display = 'block';
+      }
       
-      // Navigate to evaluation page after a delay
-      setTimeout(() => {
-        window.location.href = 'evaluate.html';
-      }, 2000);
+      // Update score comparison with null checks
+      const originalScoreEl = document.getElementById('originalScore');
+      const optimizedScoreEl = document.getElementById('optimizedScore');
+      const scoreImprovementEl = document.getElementById('scoreImprovement');
+      
+      const originalScore = original.score || 0;
+      const optimizedScore = optimized.score || 0;
+      const scoreDiff = optimizedScore - originalScore;
+      
+      if (originalScoreEl) {
+        originalScoreEl.textContent = originalScore.toFixed(1);
+      }
+      if (optimizedScoreEl) {
+        optimizedScoreEl.textContent = optimizedScore.toFixed(1);
+      }
+      
+      // Set improvement display based on score change
+      if (scoreImprovementEl) {
+        if (scoreDiff > 0) {
+          scoreImprovementEl.textContent = `+${scoreDiff.toFixed(1)} points improvement`;
+          scoreImprovementEl.style.color = '#10b981';
+        } else if (scoreDiff < 0) {
+          scoreImprovementEl.textContent = `${scoreDiff.toFixed(1)} points decrease`;
+          scoreImprovementEl.style.color = '#ef4444';
+        } else {
+          scoreImprovementEl.textContent = 'No score change';
+          scoreImprovementEl.style.color = '#f59e0b';
+        }
+      }
+      
+      // Add improvement indicators
+      displayImprovementIndicators(original, optimized);
+    }
+    
+    // Display simple improvement indicators
+    function displayImprovementIndicators(original, optimized) {
+      const indicatorsContainer = document.getElementById('improvementIndicators');
+      if (!indicatorsContainer) {
+        return; // Exit gracefully if container doesn't exist
+      }
+      
+      const indicators = [];
+      
+      // Check score improvement
+      if (optimized.score > original.score) {
+        indicators.push('<span style="color: #10b981;">✔ Score Improved</span>');
+      }
+      
+      // Check complexity improvement
+      const originalComplexity = original.complexity?.cyclomatic_complexity || 0;
+      const optimizedComplexity = optimized.complexity?.cyclomatic_complexity || 0;
+      if (optimizedComplexity < originalComplexity) {
+        indicators.push('<span style="color: #10b981;">✔ Complexity Reduced</span>');
+      }
+      
+      // Check performance improvement
+      const originalTime = original.performance_metrics?.execution_time_sec;
+      const optimizedTime = optimized.performance_metrics?.execution_time_sec;
+      if (originalTime && optimizedTime && optimizedTime < originalTime) {
+        indicators.push('<span style="color: #10b981;">✔ Performance Improved</span>');
+      }
+      
+      indicatorsContainer.innerHTML = indicators.join('') || '<span style="color: #f59e0b;">No significant changes detected</span>';
     }
 
     // Update AI optimization (legacy function for compatibility)
@@ -1986,6 +2606,14 @@
       
       if (results && code) {
         const data = JSON.parse(results);
+        
+        // Store original results for comparison
+        sessionStorage.setItem('originalResults', JSON.stringify({
+          score: data.score,
+          raw_score: data.raw_score,
+          complexity: data.static_analysis?.complexity_analysis,
+          code: code
+        }));
         
         // Update all sections with animations
         setTimeout(() => {

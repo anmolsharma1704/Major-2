@@ -48,6 +48,8 @@ class TestResult(BaseModel):
     expected: str
     actual: str
     passed: bool
+    similarity_score: Optional[float] = None  # 0.0 to 1.0
+    similarity_type: Optional[str] = None     # "exact", "numerical", "string", "semantic"
 
 
 class ExecutionResults(BaseModel):
