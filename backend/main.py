@@ -197,7 +197,7 @@ async def submit_code(submission: SubmissionRequest):
 
 @app.post("/optimize", response_model=OptimizationResponse)
 async def optimize_code(request: CodeRequest):
-    """Optimize code using local Ollama LLM."""
+    """Optimize code using Gemini first, with Phi3 as a fallback."""
     
     # Validate language (currently only Python supported)
     if request.language.lower() != "python":
@@ -213,13 +213,13 @@ async def optimize_code(request: CodeRequest):
             'syntax_error': static_analysis.syntax_error,
             'metrics': static_analysis.metrics,
             'code_smells': static_analysis.code_smells,
-            'complexity_analysis': static_analysis.complexity_analysis.dict() if static_analysis.complexity_analysis else None
+            'complexity_analysis': static_analysis.complexity_analysis.model_dump() if static_analysis.complexity_analysis else None
         }
         
         # Optimize code with LLM
         optimization_result = optimize_code_with_llm(request.code, analysis_dict)
         
-        # Check for Ollama service error
+        # Check for LLM service error
         if 'error' in optimization_result:
             raise HTTPException(status_code=503, detail=optimization_result['error'])
         
